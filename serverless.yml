@@ -1,0 +1,137 @@
+org: bipinworks
+app: tasks-api
+service: tasks-api
+custom: ${file(./config/env.yml)}
+provider:
+  name: aws
+  runtime: nodejs20.x
+  versionFunctions: false
+  region: ap-south-1
+  stage: ${opt:stage, 'dev'}
+  environment:
+    DYNAMODB_TABLE: ${self:custom.tasksTableName}
+  iamRoleStatements:
+    - Effect: Allow
+      Action:
+        - dynamodb:GetItem
+        - dynamodb:PutItem
+        - dynamodb:UpdateItem
+        - dynamodb:DeleteItem
+        - dynamodb:Query
+        - dynamodb:Scan
+      Resource:
+        - arn:aws:dynamodb:${self:provider.region}:*:table/${self:custom.tasksTableName}
+        - arn:aws:dynamodb:${self:provider.region}:*:table/${self:custom.tasksTableName}/index/*
+build:
+  esbuild:
+    banner:
+      js: |
+        import { createRequire } from "node:module";
+        globalThis.require = createRequire(import.meta.url);
+functions:
+  createTask:
+    handler: src/handlers/tasks/create.createTask
+    events:
+      - http:
+          path: /tasks
+          method: post
+          authorizer: &cognitoAuth
+            name: cognitoAuth
+            type: COGNITO_USER_POOLS
+            identitySource: method.request.header.Authorization
+            arn:
+              Fn::GetAtt: [CognitoUserPool, Arn]
+  getTasks:
+    handler: src/handlers/tasks/get.getTasks
+    events:
+      - http:
+          path: /tasks
+          method: get
+          authorizer: *cognitoAuth
+  getTaskById:
+    handler: src/handlers/tasks/getById.getTaskById
+    events:
+      - http:
+          path: /tasks/{id}
+          method: get
+          authorizer: *cognitoAuth
+  updateTask:
+    handler: src/handlers/tasks/update.updateTask
+    events:
+      - http:
+          path: /tasks/{id}
+          method: put
+          authorizer: *cognitoAuth
+  deleteTask:
+    handler: src/handlers/tasks/delete.deleteTask
+    events:
+      - http:
+          path: /tasks/{id}
+          method: delete
+          authorizer: *cognitoAuth
+
+resources:
+  Resources:
+    ApiGatewayCognitoAuthorizer:
+      Type: AWS::ApiGateway::Authorizer
+      Properties:
+        Name: tasks-api-cognito
+        Type: COGNITO_USER_POOLS
+        IdentitySource: method.request.header.Authorization
+        RestApiId: { Ref: ApiGatewayRestApi }
+        ProviderARNs:
+          - Fn::GetAtt: [CognitoUserPool, Arn]
+    CognitoUserPool:
+      Type: AWS::Cognito::UserPool
+      Properties:
+        UserPoolName: tasks-api-${self:provider.stage}
+        AutoVerifiedAttributes: [email]
+        Schema:
+          - Name: email
+            Required: true
+            Mutable: false
+        Policies:
+          PasswordPolicy:
+            MinimumLength: 8
+            RequireLowercase: true
+            RequireNumbers: true
+            RequireSymbols: false
+            RequireUppercase: true
+    CognitoUserPoolClient:
+      Type: AWS::Cognito::UserPoolClient
+      Properties:
+        UserPoolId: { Ref: CognitoUserPool }
+        GenerateSecret: false
+        AllowedOAuthFlowsUserPoolClient: false
+        ExplicitAuthFlows:
+          - ALLOW_USER_PASSWORD_AUTH
+          - ALLOW_REFRESH_TOKEN_AUTH
+    TasksTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:custom.tasksTableName}
+        AttributeDefinitions:
+          - AttributeName: userId
+            AttributeType: S
+          - AttributeName: taskId
+            AttributeType: S
+          - AttributeName: status
+            AttributeType: S
+        KeySchema:
+          - AttributeName: userId
+            KeyType: HASH
+          - AttributeName: taskId
+            KeyType: RANGE
+        BillingMode: PAY_PER_REQUEST
+        GlobalSecondaryIndexes:
+          - IndexName: UserTasksIndex
+            KeySchema:
+              - AttributeName: userId
+                KeyType: HASH
+              - AttributeName: status
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+
+plugins:
+  - serverless-prune-plugin

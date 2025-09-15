@@ -1,0 +1,198 @@
+{
+	"info": {
+		"_postman_id": "1a6d5ef7-be09-46a2-9d4a-61a37828d3da",
+		"name": "tasksAPI",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "25559235"
+	},
+	"item": [
+		{
+			"name": "getTasks",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "https://jmdtzrin7h.execute-api.ap-south-1.amazonaws.com/dev/tasks",
+					"protocol": "https",
+					"host": [
+						"jmdtzrin7h",
+						"execute-api",
+						"ap-south-1",
+						"amazonaws",
+						"com"
+					],
+					"path": [
+						"dev",
+						"tasks"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "getTaskById",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "https://jmdtzrin7h.execute-api.ap-south-1.amazonaws.com/dev/tasks/{id}",
+					"protocol": "https",
+					"host": [
+						"jmdtzrin7h",
+						"execute-api",
+						"ap-south-1",
+						"amazonaws",
+						"com"
+					],
+					"path": [
+						"dev",
+						"tasks",
+						"{id}"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "createTask",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "https://jmdtzrin7h.execute-api.ap-south-1.amazonaws.com/dev/tasks",
+					"protocol": "https",
+					"host": [
+						"jmdtzrin7h",
+						"execute-api",
+						"ap-south-1",
+						"amazonaws",
+						"com"
+					],
+					"path": [
+						"dev",
+						"tasks"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "update",
+			"request": {
+				"method": "PUT",
+				"header": [],
+				"url": {
+					"raw": "https://jmdtzrin7h.execute-api.ap-south-1.amazonaws.com/dev/tasks/{id}",
+					"protocol": "https",
+					"host": [
+						"jmdtzrin7h",
+						"execute-api",
+						"ap-south-1",
+						"amazonaws",
+						"com"
+					],
+					"path": [
+						"dev",
+						"tasks",
+						"{id}"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "New Request",
+			"request": {
+				"method": "DELETE",
+				"header": [],
+				"url": {
+					"raw": "https://jmdtzrin7h.execute-api.ap-south-1.amazonaws.com/dev/tasks/{id}",
+					"protocol": "https",
+					"host": [
+						"jmdtzrin7h",
+						"execute-api",
+						"ap-south-1",
+						"amazonaws",
+						"com"
+					],
+					"path": [
+						"dev",
+						"tasks",
+						"{id}"
+					]
+				}
+			},
+			"response": []
+		}
+	],
+	"auth": {
+		"type": "bearer",
+		"bearer": [
+			{
+				"key": "token",
+				"value": "{{COGNITO_ID_TOKEN}}",
+				"type": "string"
+			}
+		]
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					"const clientId   = pm.environment.get(\"USER_POOL_CLIENT_ID\");",
+					"const username   = pm.environment.get(\"COGNITO_USERNAME\");",
+					"const password   = pm.environment.get(\"COGNITO_PASSWORD\");",
+					"const region     = \"ap-south-1\"; // change as needed",
+					"",
+					"const options = {",
+					"    url: `https://cognito-idp.${region}.amazonaws.com/`,",
+					"    method: 'POST',",
+					"    header: {",
+					"        'Content-Type': 'application/x-amz-json-1.1',",
+					"        'X-Amz-Target': 'AWSCognitoIdentityProviderService.InitiateAuth'",
+					"    },",
+					"    body: {",
+					"        mode: 'raw',",
+					"        raw: JSON.stringify({",
+					"            AuthFlow: \"USER_PASSWORD_AUTH\",",
+					"            ClientId: clientId,",
+					"            AuthParameters: {",
+					"                USERNAME: username,",
+					"                PASSWORD: password",
+					"            }",
+					"        })",
+					"    }",
+					"};",
+					"",
+					"pm.sendRequest(options, function (err, res) {",
+					"    if (err) {",
+					"        console.error(\"Error:\", err);",
+					"    } else {",
+					"        const json = res.json();",
+					"        if (json.AuthenticationResult) {",
+					"            // Save tokens into environment for later requests",
+					"            pm.environment.set(\"COGNITO_ID_TOKEN\", json.AuthenticationResult.IdToken);",
+					"            pm.environment.set(\"COGNITO_ACCESS_TOKEN\", json.AuthenticationResult.AccessToken);",
+					"            pm.environment.set(\"COGNITO_REFRESH_TOKEN\", json.AuthenticationResult.RefreshToken);",
+					"        }",
+					"    }",
+					"});",
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	]
+}
